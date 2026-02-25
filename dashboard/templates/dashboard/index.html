@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ASG — System Guardian</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* =====================================================
+   ASG v3 — CLARITY-FIRST DESIGN
+   Philosophy: Every piece of data readable at a glance.
+   No noise. High contrast. Generous space. Bold numbers.
+   Fonts: DM Sans (UI) + JetBrains Mono (data/code)
+===================================================== */
+
+:root {
+  --bg:         #0b0f17;
+  --surface:    #111827;
+  --surface2:   #1a2235;
+  --surface3:   #1f2d44;
+  --border:     #243047;
+  --border-hi:  #2e3f5c;
+
+  --cyan:       #38bdf8;
+  --cyan-dim:   rgba(56,189,248,0.12);
+  --green:      #34d399;
+  --green-dim:  rgba(52,211,153,0.12);
+  --yellow:     #fbbf24;
+  --yellow-dim: rgba(251,191,36,0.12);
+  --red:        #f87171;
+  --red-dim:    rgba(248,113,113,0.12);
+  --orange:     #fb923c;
+
+  --text-1:  #f0f6ff;   /* primary — big values */
+  --text-2:  #94a3b8;   /* secondary — labels */
+  --text-3:  #475569;   /* tertiary — dimmed */
+
+  --font-ui:   'DM Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius:  10px;
+  --radius-sm: 6px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 14px; }
+body {
+  background: var(--bg);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── SCROLLBAR ──────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 10px; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   HEADER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+header {
+  position: sticky; top: 0; z-index: 100;
+  height: 60px;
+  background: rgba(11,15,23,0.95);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  display: flex; align-items: center;
+  padding: 0 24px; gap: 20px;
+}
+
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  flex-shrink: 0;
+}
+.logo-icon {
+  width: 34px; height: 34px; border-radius: 8px;
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.logo-name {
+  font-family: var(--font-mono);
+  font-size: 15px; font-weight: 700;
+  color: var(--text-1); letter-spacing: 2px;
+}
+.logo-sub {
+  font-size: 10px; color: var(--text-3);
+  letter-spacing: 1px; margin-top: 1px;
+}
+
+.header-sep { flex: 1; }
+
+/* Status chips */
+.chip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 20px;
+  font-size: 12px; font-weight: 500;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.chip-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+}
+.chip.secure {
+  color: var(--green); border-color: rgba(52,211,153,0.3);
+  background: var(--green-dim);
+}
+.chip.secure .chip-dot { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse-dot 2s infinite; }
+.chip.warning {
+  color: var(--yellow); border-color: rgba(251,191,36,0.3);
+  background: var(--yellow-dim);
+}
+.chip.warning .chip-dot { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); animation: pulse-dot 1s infinite; }
+.chip.critical {
+  color: var(--red); border-color: rgba(248,113,113,0.35);
+  background: var(--red-dim);
+}
+.chip.critical .chip-dot { background: var(--red); box-shadow: 0 0 8px var(--red); animation: pulse-dot 0.6s infinite; }
+.chip.training {
+  color: var(--yellow); border-color: rgba(251,191,36,0.3);
+  background: var(--yellow-dim);
+}
+.chip.training .chip-dot { background: var(--yellow); }
+
+@keyframes pulse-dot {
+  0%,100%{ opacity:1; transform:scale(1); }
+  50%    { opacity:0.5; transform:scale(0.7); }
+}
+
+#hdr-clock {
+  font-family: var(--font-mono);
+  font-size: 13px; font-weight: 500;
+  color: var(--text-2); letter-spacing: 1px;
+  padding: 5px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   PAGE LAYOUT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.page { max-width: 1600px; margin: 0 auto; padding: 20px 20px 40px; }
+
+/* Grid system */
+.row { display: grid; gap: 12px; margin-bottom: 12px; }
+.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.cols-21 { grid-template-columns: 2fr 1fr; }
+.cols-12 { grid-template-columns: 1fr 2fr; }
+.cols-13 { grid-template-columns: 1fr 3fr; }
+.cols-31 { grid-template-columns: 3fr 1fr; }
+
+@media (max-width: 1100px) {
+  .cols-4, .cols-3 { grid-template-columns: repeat(2, 1fr); }
+  .cols-21, .cols-12, .cols-31 { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .cols-4, .cols-3, .cols-2 { grid-template-columns: 1fr; }
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   SECTION LABEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.section-label {
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 4px; margin-top: 8px;
+  padding-left: 2px;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   CARD — base
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.card:hover { border-color: var(--border-hi); }
+
+.card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.card-title {
+  font-size: 12px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-2);
+  display: flex; align-items: center; gap: 7px;
+}
+.card-title-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 5px var(--cyan);
+  flex-shrink: 0;
+}
+.card-badge {
+  font-family: var(--font-mono);
+  font-size: 10px; color: var(--text-3);
+}
+.card-body { padding: 16px 18px; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   STAT CARD — big number with label
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 20px 18px;
+  position: relative; overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+  cursor: default;
+}
+.stat-card:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-1px);
+}
+/* Accent line on left */
+.stat-card::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  border-radius: 10px 0 0 10px;
+  background: var(--cyan);
+  transition: background 0.4s;
+}
+.stat-card.green::before  { background: var(--green); }
+.stat-card.yellow::before { background: var(--yellow); }
+.stat-card.red::before    { background: var(--red); }
+.stat-card.orange::before { background: var(--orange); }
+.stat-card.cyan::before   { background: var(--cyan); }
+
+.stat-label {
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--text-3); margin-bottom: 8px;
+}
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 36px; font-weight: 700;
+  line-height: 1;
+  color: var(--text-1);
+  transition: color 0.4s;
+}
+.stat-value.big { font-size: 44px; }
+.stat-sub {
+  font-size: 12px; color: var(--text-3);
+  margin-top: 6px; font-family: var(--font-mono);
+}
+.stat-bar {
+  height: 4px; background: var(--border);
+  border-radius: 10px; margin-top: 12px; overflow: hidden;
+}
+.stat-bar-fill {
+  height: 100%; border-radius: 10px;
+  background: var(--cyan);
+  transition: width 0.6s ease, background 0.4s;
+}
+.stat-bar-fill.warn   { background: var(--yellow); }
+.stat-bar-fill.danger { background: var(--red); }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   RISK METER — hero element
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.risk-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 20px 20px;
+  display: flex; flex-direction: column; align-items: center;
+  text-align: center;
+  position: relative; overflow: hidden;
+}
+.risk-title {
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-3); margin-bottom: 16px;
+}
+.risk-ring-wrap { position: relative; width: 180px; height: 180px; }
+#riskCanvas { position: absolute; inset: 0; }
+.risk-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.risk-num {
+  font-family: var(--font-mono);
+  font-size: 56px; font-weight: 700; line-height: 1;
+  transition: color 0.6s;
+}
+.risk-den { font-size: 16px; color: var(--text-3); font-family: var(--font-mono); }
+.risk-word {
+  font-size: 11px; font-weight: 700;
+  letter-spacing: 2px; margin-top: 2px;
+  transition: color 0.6s;
+}
+.risk-status-row {
+  margin-top: 16px; width: 100%;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   GAUGE ROWS  (label · bar · value)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.gauge-group { display: flex; flex-direction: column; gap: 12px; }
+.gauge-item {
+  display: grid;
+  grid-template-columns: 110px 1fr 70px;
+  align-items: center; gap: 10px;
+}
+.gauge-label {
+  font-size: 12px; color: var(--text-2); font-weight: 500;
+  white-space: nowrap;
+}
+.gauge-track {
+  height: 7px; background: var(--border);
+  border-radius: 10px; overflow: hidden;
+}
+.gauge-fill {
+  height: 100%; border-radius: 10px;
+  background: var(--cyan);
+  transition: width 0.5s ease, background 0.4s;
+}
+.gauge-fill.ok   { background: var(--cyan); }
+.gauge-fill.warn { background: var(--yellow); }
+.gauge-fill.crit { background: var(--red); }
+.gauge-val {
+  font-family: var(--font-mono);
+  font-size: 12px; color: var(--text-1);
+  text-align: right; font-weight: 500;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   CPU CORE GRID
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.cores-grid {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.core-tile {
+  width: 52px; height: 52px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 2px; cursor: default;
+  transition: all 0.35s;
+}
+.core-tile .ct-id  { font-size: 9px; color: var(--text-3); font-weight: 600; letter-spacing: 1px; }
+.core-tile .ct-val { font-family: var(--font-mono); font-size: 14px; font-weight: 700; }
+.core-tile.ok     { background: rgba(56,189,248,0.05); border-color: rgba(56,189,248,0.15); }
+.core-tile.ok .ct-val { color: var(--cyan); }
+.core-tile.busy   { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.25); }
+.core-tile.busy .ct-val { color: var(--yellow); }
+.core-tile.hot    { background: rgba(248,113,113,0.1);  border-color: rgba(248,113,113,0.3); }
+.core-tile.hot .ct-val { color: var(--red); }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   CHARTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.chart-wrap { position: relative; padding: 4px 0; }
+.chart-wrap canvas { width: 100% !important; display: block; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   PROCESS TABLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.table-scroll { overflow-y: auto; max-height: 340px; }
+.table-scroll::-webkit-scrollbar { width: 4px; }
+.table-scroll::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 10px; }
+
+.proc-table { width: 100%; border-collapse: collapse; }
+.proc-table thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface2);
+  padding: 10px 14px; text-align: left;
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.proc-table tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+.proc-table tbody tr:hover { background: var(--surface2); }
+.proc-table tbody tr.flagged {
+  background: rgba(248,113,113,0.06);
+}
+.proc-table tbody tr.flagged td:first-child {
+  border-left: 3px solid var(--red);
+}
+.proc-table tbody td {
+  padding: 9px 14px; font-size: 12.5px;
+  vertical-align: middle;
+}
+.td-pid   { font-family: var(--font-mono); color: var(--text-3); font-size: 11px; }
+.td-name  { font-family: var(--font-mono); color: var(--cyan); font-weight: 500; }
+.td-name.threat { color: var(--red); }
+.td-cpu   { min-width: 100px; }
+.cpu-inline {
+  font-family: var(--font-mono); font-size: 12px; color: var(--text-1);
+  margin-bottom: 3px;
+}
+.mini-bar { height: 3px; background: var(--border); border-radius: 10px; overflow: hidden; }
+.mini-bar-fill {
+  height: 100%; border-radius: 10px;
+  background: var(--cyan);
+  transition: width 0.4s;
+}
+.mini-bar-fill.warn { background: var(--yellow); }
+.mini-bar-fill.crit { background: var(--red); }
+.td-mem  { font-family: var(--font-mono); font-size: 12px; }
+.td-user { font-size: 11px; color: var(--text-3); }
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; padding: 2px 8px; border-radius: 20px;
+  font-weight: 600; letter-spacing: 0.5px;
+}
+.sb-run  { background: var(--green-dim);  color: var(--green);  }
+.sb-slp  { background: var(--surface2);   color: var(--text-3); }
+.sb-oth  { background: var(--yellow-dim); color: var(--yellow); }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   THREAT CARDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.threats-wrap {
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: 280px; overflow-y: auto; padding-right: 2px;
+}
+.threat-item {
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  border: 1px solid;
+  position: relative;
+  animation: slide-in 0.25s ease;
+}
+@keyframes slide-in {
+  from { opacity:0; transform:translateY(-6px); }
+  to   { opacity:1; transform:none; }
+}
+.threat-item.CRITICAL {
+  background: rgba(248,113,113,0.07);
+  border-color: rgba(248,113,113,0.25);
+}
+.threat-item.HIGH {
+  background: rgba(251,146,60,0.07);
+  border-color: rgba(251,146,60,0.2);
+}
+.threat-item.MEDIUM {
+  background: rgba(251,191,36,0.06);
+  border-color: rgba(251,191,36,0.18);
+}
+.threat-meta {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.threat-level-badge {
+  font-size: 10px; font-weight: 700; letter-spacing: 1px;
+  padding: 2px 8px; border-radius: 4px;
+}
+.threat-level-badge.CRITICAL { background: rgba(248,113,113,0.2); color: var(--red); }
+.threat-level-badge.HIGH     { background: rgba(251,146,60,0.2);  color: var(--orange); }
+.threat-level-badge.MEDIUM   { background: rgba(251,191,36,0.15); color: var(--yellow); }
+.threat-type-badge {
+  font-size: 10px; color: var(--text-3); font-weight: 500;
+  background: var(--surface2); padding: 2px 8px; border-radius: 4px;
+}
+.threat-pid-badge {
+  font-family: var(--font-mono); font-size: 10px;
+  color: var(--cyan); background: var(--cyan-dim);
+  padding: 2px 8px; border-radius: 4px;
+}
+.threat-msg {
+  font-size: 12.5px; color: var(--text-2); line-height: 1.5;
+}
+.no-threats {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 32px 20px; gap: 10px;
+  color: var(--text-3);
+}
+.no-threats-icon {
+  font-size: 32px; line-height: 1;
+}
+.no-threats-text {
+  font-size: 13px; font-weight: 600;
+  color: var(--green); letter-spacing: 1px;
+}
+.no-threats-sub { font-size: 11px; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   PORT PILLS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.port-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.port-pill {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  padding: 4px 10px; border-radius: 6px;
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text-2);
+  transition: all 0.2s;
+}
+.port-pill.danger {
+  background: rgba(248,113,113,0.1);
+  border-color: rgba(248,113,113,0.3);
+  color: var(--red);
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   ACTION LOG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.log-list {
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: 180px; overflow-y: auto;
+  font-family: var(--font-mono);
+}
+.log-row {
+  display: grid; grid-template-columns: 160px 50px 1fr;
+  gap: 8px; align-items: start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  animation: slide-in 0.2s ease;
+}
+.log-ts   { color: var(--text-3); }
+.log-mode.sim  { color: var(--yellow); }
+.log-mode.live { color: var(--red); }
+.log-msg  { color: var(--text-2); line-height: 1.4; }
+.log-empty { color: var(--text-3); font-size: 12px; padding: 12px 0; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   BLOCKED IPs + KILLED PIDs
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.ip-list { display: flex; flex-direction: column; gap: 6px; }
+.ip-row {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 12px;
+  padding: 7px 10px; border-radius: var(--radius-sm);
+  background: rgba(248,113,113,0.07);
+  border: 1px solid rgba(248,113,113,0.2);
+  color: var(--red);
+}
+.pid-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.pid-pill {
+  font-family: var(--font-mono); font-size: 11px;
+  padding: 4px 10px; border-radius: 6px;
+  background: rgba(248,113,113,0.08);
+  border: 1px solid rgba(248,113,113,0.25);
+  color: var(--red);
+}
+.none-label { font-size: 12px; color: var(--text-3); padding: 4px 0; }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   CRITICAL ALERT BANNER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#alert-banner {
+  display: none;
+  position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+  z-index: 500; pointer-events: none;
+  background: rgba(20,8,8,0.97);
+  border: 1px solid var(--red);
+  border-radius: 8px;
+  padding: 10px 28px;
+  color: var(--red);
+  font-size: 13px; font-weight: 700;
+  letter-spacing: 2px;
+  box-shadow: 0 4px 40px rgba(248,113,113,0.3);
+  animation: alert-pulse 1s ease-in-out infinite;
+}
+@keyframes alert-pulse {
+  0%,100%{ box-shadow: 0 4px 40px rgba(248,113,113,0.3); }
+  50%    { box-shadow: 0 4px 60px rgba(248,113,113,0.6); }
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   BOOT OVERLAY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#boot {
+  position: fixed; inset: 0; z-index: 999;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 6px;
+  transition: opacity 0.6s;
+}
+#boot.gone { opacity: 0; pointer-events: none; }
+.boot-logo {
+  font-family: var(--font-mono); font-size: 40px; font-weight: 700;
+  color: var(--cyan); letter-spacing: 8px;
+  text-shadow: 0 0 40px rgba(56,189,248,0.5);
+  margin-bottom: 16px;
+}
+.boot-line {
+  font-family: var(--font-mono); font-size: 12px;
+  color: var(--text-3); letter-spacing: 1px;
+  opacity: 0; transition: opacity 0.15s;
+  height: 18px;
+}
+.boot-line.show { opacity: 1; }
+.boot-line.ok   { color: var(--green); }
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   TRAINING NOTICE BAR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#training-bar {
+  background: linear-gradient(90deg, rgba(251,191,36,0.12), rgba(251,191,36,0.06));
+  border: 1px solid rgba(251,191,36,0.25);
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px; color: var(--yellow);
+  font-weight: 500;
+}
+#training-bar.hidden { display: none; }
+.train-icon { font-size: 16px; }
+.train-bar-track {
+  flex: 1; height: 5px; background: rgba(251,191,36,0.15);
+  border-radius: 10px; overflow: hidden;
+}
+.train-bar-fill {
+  height: 100%; background: var(--yellow);
+  border-radius: 10px; transition: width 0.5s;
+}
+.train-pct { font-family: var(--font-mono); font-size: 12px; color: var(--yellow); min-width: 40px; text-align: right; }
+</style>
+</head>
+<body>
+
+<!-- ── ALERT BANNER ──────────────────────────────────────────────── -->
+<div id="alert-banner">⚠ CRITICAL ANOMALY DETECTED — AUTONOMOUS RESPONSE ACTIVE</div>
+
+<!-- ── BOOT OVERLAY ──────────────────────────────────────────────── -->
+<div id="boot">
+  <div class="boot-logo">ASG</div>
+  <div class="boot-line" id="bl0">Initializing Autonomous System Guardian v2.0</div>
+  <div class="boot-line" id="bl1">Loading IsolationForest anomaly engine ...</div>
+  <div class="boot-line" id="bl2">Arming rule engine — 9 threat signatures ...</div>
+  <div class="boot-line" id="bl3">Connecting system monitor ...</div>
+  <div class="boot-line" id="bl4">Starting response engine — SIMULATION MODE ...</div>
+  <div class="boot-line ok" id="bl5">All systems operational. Dashboard ready.</div>
+</div>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     HEADER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    <div>
+      <div class="logo-name">ASG NEXUS</div>
+      <div class="logo-sub">AUTONOMOUS SYSTEM GUARDIAN</div>
+    </div>
+  </div>
+
+  <div class="header-sep"></div>
+
+  <div id="mode-chip" class="chip training">
+    <div class="chip-dot"></div>
+    <span id="mode-text">Training baseline...</span>
+  </div>
+
+  <div id="hdr-clock">--:--:--</div>
+</header>
+
+<!-- ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     PAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ -->
+<div class="page">
+
+  <!-- Training progress bar (visible during baseline phase) -->
+  <div id="training-bar">
+    <span class="train-icon">🧠</span>
+    <span>Learning normal system behaviour —</span>
+    <div class="train-bar-track"><div class="train-bar-fill" id="train-fill" style="width:0%"></div></div>
+    <span class="train-pct" id="train-pct">0%</span>
+    <span style="font-size:12px;color:var(--text-3)" id="train-eta">60s remaining</span>
+  </div>
+
+  <!-- ── ROW 1: 4 KEY STATS ─────────────────────────────────────── -->
+  <div class="section-label">System Overview</div>
+  <div class="row cols-4" style="margin-bottom:12px">
+
+    <div class="stat-card cyan" id="sc-cpu">
+      <div class="stat-label">CPU Usage</div>
+      <div class="stat-value" id="v-cpu">--</div>
+      <div class="stat-sub" id="s-cpu">-- cores</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="b-cpu" style="width:0%"></div></div>
+    </div>
+
+    <div class="stat-card green" id="sc-mem">
+      <div class="stat-label">Memory</div>
+      <div class="stat-value" id="v-mem">--</div>
+      <div class="stat-sub" id="s-mem">-- / -- GB</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="b-mem" style="width:0%"></div></div>
+    </div>
+
+    <div class="stat-card cyan" id="sc-procs">
+      <div class="stat-label">Processes</div>
+      <div class="stat-value" id="v-procs">--</div>
+      <div class="stat-sub" id="s-procs">running now</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="b-procs" style="width:0%"></div></div>
+    </div>
+
+    <div class="stat-card cyan" id="sc-conns">
+      <div class="stat-label">Network Connections</div>
+      <div class="stat-value" id="v-conns">--</div>
+      <div class="stat-sub" id="s-conns">active sockets</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="b-conns" style="width:0%"></div></div>
+    </div>
+
+  </div>
+
+  <!-- ── ROW 2: RISK METER + CHARTS ────────────────────────────── -->
+  <div class="section-label">Threat Intelligence</div>
+  <div class="row" style="grid-template-columns:220px 1fr 1fr; margin-bottom:12px">
+
+    <!-- Risk meter -->
+    <div class="risk-card">
+      <div class="risk-title">Threat Risk Score</div>
+      <div class="risk-ring-wrap">
+        <canvas id="riskCanvas" width="180" height="180"></canvas>
+        <div class="risk-center">
+          <div class="risk-num" id="risk-num">0</div>
+          <div class="risk-den">/100</div>
+          <div class="risk-word" id="risk-word">SECURE</div>
+        </div>
+      </div>
+      <div class="risk-status-row">
+        <div id="risk-chip" class="chip secure">
+          <div class="chip-dot"></div>
+          <span id="risk-chip-text">All Clear</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CPU + Memory chart -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>CPU &amp; Memory History</div>
+        <div class="card-badge">2-min window · 2s resolution</div>
+      </div>
+      <div class="card-body" style="padding-top:8px">
+        <div class="chart-wrap"><canvas id="cpuMemChart" height="120"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Network chart -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>Network Traffic &amp; Risk Score</div>
+        <div class="card-badge">MB/s &amp; score overlay</div>
+      </div>
+      <div class="card-body" style="padding-top:8px">
+        <div class="chart-wrap"><canvas id="netChart" height="120"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── ROW 3: VITALS ─────────────────────────────────────────── -->
+  <div class="section-label">System Vitals</div>
+  <div class="row cols-3" style="margin-bottom:12px">
+
+    <!-- Left: detailed gauges -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>Resource Gauges</div>
+      </div>
+      <div class="card-body">
+        <div class="gauge-group" id="gauge-group">
+          <div class="gauge-item">
+            <span class="gauge-label">Disk Read</span>
+            <div class="gauge-track"><div class="gauge-fill" id="gf-dread" style="width:0%"></div></div>
+            <span class="gauge-val" id="gv-dread">--</span>
+          </div>
+          <div class="gauge-item">
+            <span class="gauge-label">Disk Write</span>
+            <div class="gauge-track"><div class="gauge-fill" id="gf-dwrite" style="width:0%"></div></div>
+            <span class="gauge-val" id="gv-dwrite">--</span>
+          </div>
+          <div class="gauge-item">
+            <span class="gauge-label">Swap Used</span>
+            <div class="gauge-track"><div class="gauge-fill" id="gf-swap" style="width:0%"></div></div>
+            <span class="gauge-val" id="gv-swap">--%</span>
+          </div>
+          <div class="gauge-item">
+            <span class="gauge-label">Net Out</span>
+            <div class="gauge-track"><div class="gauge-fill" id="gf-nout" style="width:0%"></div></div>
+            <span class="gauge-val" id="gv-nout">--</span>
+          </div>
+          <div class="gauge-item">
+            <span class="gauge-label">Net In</span>
+            <div class="gauge-track"><div class="gauge-fill" id="gf-nin" style="width:0%"></div></div>
+            <span class="gauge-val" id="gv-nin">--</span>
+          </div>
+          <div class="gauge-item">
+            <span class="gauge-label">Open Files</span>
+            <div class="gauge-track"><div class="gauge-fill" id="gf-ofiles" style="width:0%"></div></div>
+            <span class="gauge-val" id="gv-ofiles">--</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle: 4 info stats -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>System Info</div>
+      </div>
+      <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div class="stat-label">Uptime</div>
+          <div style="font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--green);margin-top:6px" id="v-uptime">--</div>
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div class="stat-label">Load Avg</div>
+          <div style="font-family:var(--font-mono);font-size:14px;font-weight:600;color:var(--cyan);margin-top:6px;line-height:1.6" id="v-load">--</div>
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div class="stat-label">Net Out/In</div>
+          <div style="font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--text-1);margin-top:6px">
+            <span style="color:var(--orange)" id="v-nout2">--</span>
+            <span style="color:var(--text-3)"> / </span>
+            <span style="color:var(--cyan)" id="v-nin2">--</span>
+          </div>
+          <div class="stat-sub" style="margin-top:3px">MB/s out / in</div>
+        </div>
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div class="stat-label">Memory</div>
+          <div style="font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--text-1);margin-top:6px" id="v-memdetail">--</div>
+          <div class="stat-sub" style="margin-top:3px">used / total GB</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: CPU cores heatmap -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>CPU Cores</div>
+        <div class="card-badge" id="cores-count">-- cores</div>
+      </div>
+      <div class="card-body">
+        <div class="cores-grid" id="cores-grid"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── ROW 4: THREATS + PROCESSES ────────────────────────────── -->
+  <div class="section-label">Process Monitor &amp; Threat Detection</div>
+  <div class="row cols-21" style="margin-bottom:12px">
+
+    <!-- Processes (wide) -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>Top Processes by CPU</div>
+        <div class="card-badge" id="proc-hdr-count">-- processes</div>
+      </div>
+      <div class="table-scroll">
+        <table class="proc-table">
+          <thead>
+            <tr>
+              <th>PID</th>
+              <th>Process Name</th>
+              <th>CPU %</th>
+              <th>Memory</th>
+              <th>Connections</th>
+              <th>User</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="proc-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Threats (narrow) -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot" style="background:var(--red);box-shadow:0 0 5px var(--red)"></span>Active Threats</div>
+        <div class="card-badge" id="threats-count">0 detected</div>
+      </div>
+      <div class="card-body" style="padding-top:8px">
+        <div class="threats-wrap" id="threats-list">
+          <div class="no-threats">
+            <div class="no-threats-icon">✓</div>
+            <div class="no-threats-text">ALL CLEAR</div>
+            <div class="no-threats-sub">No threats detected</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── ROW 5: RESPONSE ENGINE ────────────────────────────────── -->
+  <div class="section-label">Autonomous Response Engine</div>
+  <div class="row cols-3">
+
+    <!-- Action log -->
+    <div class="card" style="grid-column: span 2">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>Response Action Log</div>
+        <div id="sim-badge" style="font-size:10px;padding:3px 10px;border-radius:20px;background:var(--yellow-dim);color:var(--yellow);border:1px solid rgba(251,191,36,0.3);font-weight:600;letter-spacing:1px">
+          SIMULATION MODE
+        </div>
+      </div>
+      <div class="card-body" style="padding-top:8px">
+        <div class="log-list" id="log-list">
+          <div class="log-empty">No autonomous actions taken yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Blocked IPs + PIDs + Ports -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-dot"></span>Security Intel</div>
+      </div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:16px">
+
+        <div>
+          <div style="font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-3);margin-bottom:8px">
+            Blocked IPs
+          </div>
+          <div class="ip-list" id="blocked-ips">
+            <div class="none-label">— None blocked</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-3);margin-bottom:8px">
+            Terminated PIDs
+          </div>
+          <div class="pid-list" id="killed-pids">
+            <div class="none-label">— None terminated</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-3);margin-bottom:8px">
+            Listening Ports
+          </div>
+          <div class="port-grid" id="port-grid"></div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- .page -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   ASG NEXUS — Dashboard Controller v3
+   Design goal: Crystal-clear, instantly scannable, no clutter.
+   Every value large enough to read across the room.
+═══════════════════════════════════════════════════════════════ */
+
+const POLL_MS  = 2000;
+const MAX_PTS  = 60;
+const BASELINE_SEC = 60;
+const SUSP_PORTS   = new Set([4444,31337,1337,6666,6667,6668,8888,9999,1234,5555]);
+
+/* ── Colour palette (JS side) ──────────────────────────────── */
+const C = {
+  cyan:    '#38bdf8', green:   '#34d399',
+  yellow:  '#fbbf24', red:     '#f87171',
+  orange:  '#fb923c', purple:  '#a78bfa',
+  text2:   '#94a3b8', border:  '#243047',
+};
+
+/* ── History buffers ───────────────────────────────────────── */
+const H = { labels:[], cpu:[], mem:[], risk:[], netS:[], netR:[] };
+
+function push(s) {
+  const t = new Date(s.timestamp*1000).toLocaleTimeString('en-GB',{hour12:false});
+  H.labels.push(t); H.cpu.push(s.cpu); H.mem.push(s.memory);
+  H.risk.push(s.risk_score); H.netS.push(s.net_sent); H.netR.push(s.net_recv);
+  if (H.labels.length > MAX_PTS) {
+    ['labels','cpu','mem','risk','netS','netR'].forEach(k => H[k].shift());
+  }
+}
+
+/* ── Chart helpers ─────────────────────────────────────────── */
+function mkGrad(ctx, hex, a1=0.3, a2=0.0) {
+  const g = ctx.createLinearGradient(0,0,0,150);
+  const [r,g2,b] = [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+  g.addColorStop(0, `rgba(${r},${g2},${b},${a1})`);
+  g.addColorStop(1, `rgba(${r},${g2},${b},${a2})`);
+  return g;
+}
+
+const BASE_CHART_OPTS = {
+  responsive:true, maintainAspectRatio:false,
+  animation:{duration:400},
+  interaction:{mode:'index', intersect:false},
+  scales:{
+    x:{
+      ticks:{color:'#334155', maxTicksLimit:6, font:{size:10, family:"'JetBrains Mono'"}},
+      grid:{color:'rgba(255,255,255,0.03)'},
+      border:{color:'transparent'},
+    },
+    y:{
+      min:0,
+      ticks:{color:'#334155', maxTicksLimit:5, font:{size:10, family:"'JetBrains Mono'"}},
+      grid:{color:'rgba(255,255,255,0.04)'},
+      border:{color:'transparent'},
+    }
+  },
+  plugins:{
+    legend:{
+      display:true,
+      labels:{color:'#64748b', font:{size:11, family:"'DM Sans'"}, boxWidth:10, padding:16}
+    },
+    tooltip:{
+      backgroundColor:'rgba(17,24,39,0.98)',
+      borderColor:'#243047', borderWidth:1,
+      titleColor:C.cyan, titleFont:{family:"'JetBrains Mono'", size:11},
+      bodyColor:'#94a3b8', bodyFont:{family:"'JetBrains Mono'", size:11},
+      padding:10,
+    }
+  }
+};
+
+/* CPU + Memory chart */
+const cpuMemCtx = document.getElementById('cpuMemChart').getContext('2d');
+const cpuMemChart = new Chart(cpuMemCtx, {
+  type:'line',
+  data:{
+    labels:H.labels,
+    datasets:[
+      {label:'CPU %',   data:H.cpu,  borderColor:C.cyan,
+       borderWidth:2, pointRadius:0, tension:0.4,
+       backgroundColor:mkGrad(cpuMemCtx,C.cyan,0.25), fill:true},
+      {label:'Memory %',data:H.mem,  borderColor:C.green,
+       borderWidth:2, pointRadius:0, tension:0.4,
+       backgroundColor:mkGrad(cpuMemCtx,C.green,0.18), fill:true},
+    ]
+  },
+  options:{...BASE_CHART_OPTS, scales:{...BASE_CHART_OPTS.scales, y:{...BASE_CHART_OPTS.scales.y, max:100}}}
+});
+
+/* Network + Risk chart */
+const netCtx = document.getElementById('netChart').getContext('2d');
+const netChart = new Chart(netCtx, {
+  type:'line',
+  data:{
+    labels:H.labels,
+    datasets:[
+      {label:'Risk Score', data:H.risk, borderColor:C.red,
+       borderWidth:2.5, pointRadius:0, tension:0.4, borderDash:[5,3],
+       backgroundColor:mkGrad(netCtx,C.red,0.2), fill:true},
+      {label:'Net Out MB/s', data:H.netS, borderColor:C.orange,
+       borderWidth:1.5, pointRadius:0, tension:0.4,
+       backgroundColor:mkGrad(netCtx,C.orange,0.15), fill:true},
+      {label:'Net In MB/s', data:H.netR, borderColor:C.cyan,
+       borderWidth:1.5, pointRadius:0, tension:0.4,
+       backgroundColor:mkGrad(netCtx,C.cyan,0.1), fill:true},
+    ]
+  },
+  options: BASE_CHART_OPTS
+});
+
+function updateCharts() {
+  [cpuMemChart, netChart].forEach(ch => {
+    ch.data.labels = H.labels;
+    ch.update('none');
+  });
+  cpuMemChart.data.datasets[0].data = H.cpu;
+  cpuMemChart.data.datasets[1].data = H.mem;
+  netChart.data.datasets[0].data = H.risk;
+  netChart.data.datasets[1].data = H.netS;
+  netChart.data.datasets[2].data = H.netR;
+  cpuMemChart.update('none');
+  netChart.update('none');
+}
+
+/* ── Risk doughnut ─────────────────────────────────────────── */
+const riskCtx = document.getElementById('riskCanvas').getContext('2d');
+const riskChart = new Chart(riskCtx, {
+  type:'doughnut',
+  data:{
+    datasets:[{
+      data:[0,100],
+      backgroundColor:[C.green, 'rgba(255,255,255,0.04)'],
+      borderWidth:0, circumference:270, rotation:225
+    }]
+  },
+  options:{
+    cutout:'78%', animation:{duration:700},
+    plugins:{legend:{display:false}, tooltip:{enabled:false}}
+  }
+});
+
+function updateRisk(score) {
+  const col = score<40 ? C.green : score<70 ? C.yellow : C.red;
+  riskChart.data.datasets[0].backgroundColor[0] = col;
+  riskChart.data.datasets[0].data = [score, 100-score];
+  riskChart.update('none');
+  const numEl  = document.getElementById('risk-num');
+  const wordEl = document.getElementById('risk-word');
+  numEl.textContent  = Math.round(score);
+  numEl.style.color  = col;
+  numEl.style.textShadow = `0 0 20px ${col}60`;
+  if (score < 40) { wordEl.textContent='SECURE';   wordEl.style.color=C.green; }
+  else if(score<70){ wordEl.textContent='WARNING'; wordEl.style.color=C.yellow; }
+  else             { wordEl.textContent='CRITICAL'; wordEl.style.color=C.red; }
+}
+
+/* ── Clock ─────────────────────────────────────────────────── */
+setInterval(()=>{
+  document.getElementById('hdr-clock').textContent =
+    new Date().toLocaleTimeString('en-GB',{hour12:false});
+},1000);
+
+/* ── Training progress tracker ──────────────────────────────── */
+let _trainStart = null;
+function updateTraining(isTraining, state) {
+  const bar = document.getElementById('training-bar');
+  const chip = document.getElementById('mode-chip');
+  if (!isTraining) {
+    bar.classList.add('hidden');
+    chip.className = 'chip secure';
+    document.getElementById('mode-text').textContent = 'Detection Active';
+    return;
+  }
+  bar.classList.remove('hidden');
+  chip.className = 'chip training';
+  document.getElementById('mode-text').textContent = 'Learning baseline...';
+
+  if (!_trainStart) _trainStart = Date.now();
+  const elapsed = (Date.now() - _trainStart) / 1000;
+  const pct = Math.min((elapsed / BASELINE_SEC) * 100, 99);
+  const remaining = Math.max(0, Math.ceil(BASELINE_SEC - elapsed));
+  document.getElementById('train-fill').style.width = pct + '%';
+  document.getElementById('train-pct').textContent = Math.round(pct) + '%';
+  document.getElementById('train-eta').textContent = `~${remaining}s remaining`;
+}
+
+/* ── Status chip update ─────────────────────────────────────── */
+function updateStatus(s) {
+  if (s.training) return;
+
+  const chip = document.getElementById('mode-chip');
+  const rchip = document.getElementById('risk-chip');
+  const rtxt  = document.getElementById('risk-chip-text');
+  const alert = document.getElementById('alert-banner');
+  const score = s.risk_score;
+
+  if (score >= 80) {
+    chip.className  = 'chip critical';
+    document.getElementById('mode-text').textContent = '⚠ Critical Threat';
+    rchip.className = 'chip critical';
+    rtxt.textContent = 'Critical Threat';
+    alert.style.display = 'block';
+  } else if (score >= 55) {
+    chip.className  = 'chip warning';
+    document.getElementById('mode-text').textContent = '⚠ Anomaly Detected';
+    rchip.className = 'chip warning';
+    rtxt.textContent = 'Anomaly Detected';
+    alert.style.display = 'none';
+  } else {
+    chip.className  = 'chip secure';
+    document.getElementById('mode-text').textContent = 'Detection Active';
+    rchip.className = 'chip secure';
+    rtxt.textContent = 'All Clear';
+    alert.style.display = 'none';
+  }
+}
+
+/* ── Gauge setter ───────────────────────────────────────────── */
+function setGauge(fillId, valId, val, max, fmt) {
+  const pct = Math.min((val/max)*100, 100);
+  const fill = document.getElementById(fillId);
+  const valEl = document.getElementById(valId);
+  fill.style.width = pct + '%';
+  fill.className = 'gauge-fill ' + (pct>85?'crit':pct>65?'warn':'ok');
+  valEl.textContent = fmt(val);
+}
+
+/* ── Stat card colour update ────────────────────────────────── */
+function setStatCard(cardId, barId, valId, val, max, display, warn=70, crit=85) {
+  const pct = Math.min((val/max)*100, 100);
+  const bar = document.getElementById(barId);
+  bar.style.width = pct + '%';
+  bar.className = 'stat-bar-fill' + (pct>crit?' danger':pct>warn?' warn':'');
+  document.getElementById(valId).textContent = display;
+  const card = document.getElementById(cardId);
+  card.className = 'stat-card ' + (pct>crit?'red':pct>warn?'yellow':'cyan');
+}
+
+/* ── Uptime ─────────────────────────────────────────────────── */
+function fmtUptime(s) {
+  const d=Math.floor(s/86400), h=Math.floor((s%86400)/3600), m=Math.floor((s%3600)/60);
+  return `${d}d ${h}h ${m}m`;
+}
+
+/* ── XSS guard ──────────────────────────────────────────────── */
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* ── Core tiles ─────────────────────────────────────────────── */
+function renderCores(cores) {
+  const el = document.getElementById('cores-grid');
+  document.getElementById('cores-count').textContent = cores.length + ' cores';
+  if (!cores.length) return;
+  el.innerHTML = cores.map((c,i)=>{
+    const cls = c>80?'hot':c>50?'busy':'ok';
+    return `<div class="core-tile ${cls}">
+      <div class="ct-id">C${i}</div>
+      <div class="ct-val">${Math.round(c)}%</div>
+    </div>`;
+  }).join('');
+}
+
+/* ── Process table ──────────────────────────────────────────── */
+function renderProcs(procs, details) {
+  const flagged = new Set((details||[]).filter(d=>d.pid).map(d=>d.pid));
+  const tbody = document.getElementById('proc-tbody');
+  document.getElementById('proc-hdr-count').textContent = procs.length + ' processes';
+  tbody.innerHTML = procs.map(p => {
+    const cpu = Math.min(p.cpu,100);
+    const cpuCls = cpu>80?'crit':cpu>50?'warn':'';
+    const isThreat = flagged.has(p.pid);
+    const stCls = p.status==='running'?'sb-run':p.status==='sleeping'?'sb-slp':'sb-oth';
+    const stLabel = p.status==='running'?'running':p.status==='sleeping'?'sleeping':p.status;
+    return `<tr class="${isThreat?'flagged':''}">
+      <td class="td-pid">${p.pid}</td>
+      <td><span class="td-name${isThreat?' threat':''}">${esc(p.name)}</span></td>
+      <td class="td-cpu">
+        <div class="cpu-inline">${p.cpu.toFixed(1)}%</div>
+        <div class="mini-bar"><div class="mini-bar-fill ${cpuCls}" style="width:${cpu}%"></div></div>
+      </td>
+      <td class="td-mem">${p.mem_mb >= 1000 ? (p.mem_mb/1024).toFixed(1)+'GB' : p.mem_mb.toFixed(0)+'MB'}</td>
+      <td style="font-family:var(--font-mono);font-size:12px">${p.conns}</td>
+      <td class="td-user">${esc(p.user)}</td>
+      <td><span class="status-badge ${stCls}">${stLabel}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Threat cards ───────────────────────────────────────────── */
+function renderThreats(details) {
+  const el = document.getElementById('threats-list');
+  const cnt = document.getElementById('threats-count');
+  if (!details||details.length===0) {
+    cnt.textContent = '0 detected';
+    cnt.style.color = 'var(--text-3)';
+    el.innerHTML = `<div class="no-threats">
+      <div class="no-threats-icon">✓</div>
+      <div class="no-threats-text">ALL CLEAR</div>
+      <div class="no-threats-sub">No threats detected</div>
+    </div>`;
+    return;
+  }
+  cnt.textContent = details.length + ' detected';
+  cnt.style.color = 'var(--red)';
+  el.innerHTML = details.map(d => `
+    <div class="threat-item ${d.level}">
+      <div class="threat-meta">
+        <span class="threat-level-badge ${d.level}">${d.level}</span>
+        <span class="threat-type-badge">${esc(d.type)}</span>
+        ${d.pid  ? `<span class="threat-pid-badge">PID ${d.pid}</span>`:''}
+        ${d.name ? `<span class="threat-pid-badge">${esc(d.name)}</span>`:''}
+      </div>
+      <div class="threat-msg">${esc(d.msg)}</div>
+    </div>`).join('');
+}
+
+/* ── Action log ─────────────────────────────────────────────── */
+function renderLog(actions) {
+  const el = document.getElementById('log-list');
+  if (!actions||!actions.length) {
+    el.innerHTML = '<div class="log-empty">No autonomous actions taken yet.</div>';
+    return;
+  }
+  el.innerHTML = actions.map(a => {
+    const isLive = a.includes('[LIVE]');
+    const ts  = a.substring(0,23);
+    const rest = a.replace(ts,'').replace('[SIM]','').replace('[LIVE]','').trim();
+    return `<div class="log-row">
+      <span class="log-ts">${esc(ts)}</span>
+      <span class="log-mode ${isLive?'live':'sim'}">${isLive?'[LIVE]':'[SIM]'}</span>
+      <span class="log-msg">${esc(rest)}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ── Security intel panel ───────────────────────────────────── */
+function renderIntel(d) {
+  // Blocked IPs
+  const bEl = document.getElementById('blocked-ips');
+  bEl.innerHTML = d.blocked_ips&&d.blocked_ips.length
+    ? d.blocked_ips.map(ip=>`<div class="ip-row">🔒 ${esc(ip)}</div>`).join('')
+    : '<div class="none-label">— None blocked</div>';
+
+  // Killed PIDs
+  const kEl = document.getElementById('killed-pids');
+  kEl.innerHTML = d.killed_pids&&d.killed_pids.length
+    ? d.killed_pids.map(p=>`<span class="pid-pill">✂ ${p}</span>`).join('')
+    : '<div class="none-label">— None terminated</div>';
+}
+
+/* ── Ports ──────────────────────────────────────────────────── */
+function renderPorts(ports) {
+  document.getElementById('port-grid').innerHTML =
+    (ports||[]).map(p=>
+      `<span class="port-pill ${SUSP_PORTS.has(p)?'danger':''}">${p}</span>`
+    ).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   MAIN POLL — /api/state every 2s
+══════════════════════════════════════════════════════════════ */
+async function pollState() {
+  try {
+    const r = await fetch('/api/state');
+    if (!r.ok) throw 0;
+    const s = await r.json();
+    if (!s.ready) return;
+
+    push(s);
+    updateCharts();
+    updateRisk(s.risk_score);
+    updateStatus(s);
+    updateTraining(s.training, s);
+
+    /* ── Top stats ── */
+    setStatCard('sc-cpu','b-cpu','v-cpu', s.cpu, 100, s.cpu.toFixed(1)+'%');
+    document.getElementById('s-cpu').textContent = (s.cpu_per_core||[]).length + ' cores';
+    setStatCard('sc-mem','b-mem','v-mem', s.memory, 100, s.memory.toFixed(1)+'%', 70, 90);
+    document.getElementById('s-mem').textContent = `${s.memory_used_gb.toFixed(1)} / ${s.memory_total_gb.toFixed(1)} GB`;
+    setStatCard('sc-procs','b-procs','v-procs', s.process_count, 300, String(s.process_count), 150, 250);
+    document.getElementById('s-procs').textContent = 'running now';
+    setStatCard('sc-conns','b-conns','v-conns', s.net_connections, 500, String(s.net_connections), 200, 400);
+
+    /* ── System info ── */
+    document.getElementById('v-uptime').textContent   = fmtUptime(s.uptime_seconds);
+    document.getElementById('v-load').textContent     = s.load_avg.join('\n');
+    document.getElementById('v-nout2').textContent    = s.net_sent.toFixed(3);
+    document.getElementById('v-nin2').textContent     = s.net_recv.toFixed(3);
+    document.getElementById('v-memdetail').textContent= `${s.memory_used_gb.toFixed(2)} / ${s.memory_total_gb.toFixed(2)}`;
+
+    /* ── Gauges ── */
+    setGauge('gf-dread','gv-dread', s.disk_read,  200, v=>v.toFixed(2)+' MB/s');
+    setGauge('gf-dwrite','gv-dwrite',s.disk_write, 200, v=>v.toFixed(2)+' MB/s');
+    setGauge('gf-swap','gv-swap',   s.swap,        100, v=>v.toFixed(1)+'%');
+    setGauge('gf-nout','gv-nout',   s.net_sent,    100, v=>v.toFixed(3)+' MB/s');
+    setGauge('gf-nin','gv-nin',     s.net_recv,    100, v=>v.toFixed(3)+' MB/s');
+    setGauge('gf-ofiles','gv-ofiles',s.open_files, 50000, v=>v.toLocaleString());
+
+    /* ── Renders ── */
+    renderCores(s.cpu_per_core||[]);
+    renderProcs(s.processes||[], s.details||[]);
+    renderThreats(s.details||[]);
+    renderPorts(s.listening_ports||[]);
+
+  } catch(e) { /* silent */ }
+}
+
+/* ── Logs poll every 5s ─────────────────────────────────────── */
+async function pollLogs() {
+  try {
+    const r = await fetch('/api/logs');
+    if (!r.ok) return;
+    const d = await r.json();
+    renderLog(d.actions||[]);
+    renderIntel(d);
+  } catch(e) {}
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BOOT SEQUENCE
+══════════════════════════════════════════════════════════════ */
+(function() {
+  const boot = document.getElementById('boot');
+  const ids  = ['bl0','bl1','bl2','bl3','bl4','bl5'];
+  let i = 0;
+  function next() {
+    if (i >= ids.length) {
+      setTimeout(() => {
+        boot.classList.add('gone');
+        setTimeout(() => boot.remove(), 700);
+      }, 500);
+      return;
+    }
+    document.getElementById(ids[i]).classList.add('show');
+    i++;
+    setTimeout(next, 180);
+  }
+  setTimeout(next, 300);
+})();
+
+/* ── Start ──────────────────────────────────────────────────── */
+pollState();
+pollLogs();
+setInterval(pollState, POLL_MS);
+setInterval(pollLogs,  5000);
+</script>
+</body>
+</html>
